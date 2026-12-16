@@ -31,6 +31,8 @@ dialog{width:min(100%,530px);max-width:100%;color:inherit;background:#fff;border
 @media(hover:hover){.iconbtn:hover,.cell:not(.on):hover,.tab:not(.on):hover{background:#e9eee8}.taskbody:hover strong,.go:hover strong{color:var(--teal)}.check:hover i{border-color:var(--teal)}}
 
 .nightlink{margin:0 auto 12px}.hero h2 .link{max-width:79%;line-height:1.35}.go strong,.go small{overflow-wrap:anywhere}dialog input[type=time],dialog input[type=date]{text-align:left}
+.time>span{display:block;font-weight:450;font-size:12px;line-height:1.35;margin-top:2px;color:var(--sub)}.slice{display:flex;gap:12px;align-items:flex-start;padding:10px 0}.slice>span{width:52px;flex:none;font-weight:620;color:var(--teal);font-size:14px}.slice small{display:block;font-size:12px;font-weight:450}.slice+.slice{border-top:1px solid var(--line)}.slice p{margin-top:2px}.slice>div{min-width:0;overflow-wrap:anywhere}.hero .eyebrow{font-variant-numeric:tabular-nums}#task-think:not(.done){background:linear-gradient(90deg,#eef7ef99,transparent)}#task-think strong{color:var(--teal)}.time{white-space:nowrap}
+@media(max-width:370px){.time>span{font-size:11px}.slice{gap:6px}.taskbody strong{line-height:1.36}}
 </style>
 </head>
 <body>
@@ -44,6 +46,7 @@ dialog{width:min(100%,530px);max-width:100%;color:inherit;background:#fff;border
 <script>
 'use strict';
 const paths={
+ flow:'M13 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM3 8l5 2 6-2 7 2M12 9l-1 6-5 6m5-6 5 1 2 5',
  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0',
  moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v6m-3-3h6',
  food:'M3 11h18a9 9 0 0 1-18 0ZM8 21h8M8 4c-2 1 2 2 0 4m5-6c-2 2 2 3 0 6m5-4c-2 1 2 2 0 4',
@@ -127,6 +130,9 @@ function parseBackup(raw){
   if(!Array.isArray(x.cases)||!['weeks','tests','methods','legacy','english','settings'].every(k=>obj(x[k]))||!x.cases.every(obj))throw Error();
   if(!Object.values(x.days).every(d=>obj(d)&&obj(d.done)&&(!d.preferences||['wake','study','bed'].every(t=>typeof d.preferences[t]==='string')))||!Object.values(x.legacy).every(d=>obj(d)&&obj(d.done)))throw Error();
   for(let t of ['wake','study','bed'])if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.settings[t]))throw Error();
+  for(const s of [x.settings,...Object.values(x.days).map(d=>d.preferences).filter(Boolean)]){
+   if(s.routine&&['wake','study','bed'].some(key=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.routine[key])))throw Error();
+  }
   if(!Number.isInteger(x.settings.cap)||x.settings.cap<0||x.settings.cap>300)throw Error();
   return x;
  }
@@ -143,6 +149,8 @@ function save(){
  catch{warn('本机存储空间不足或不可用。记录暂留在本页，请先导出备份。');return false}
 }
 let today=currentDate(),chosen=today,view='day',section='cases';
+const requested=(window.location?.search||'').match(/^\?day=(2027-\d\d-\d\d)$/)?.[1];
+if(formalDays.includes(requested))chosen=requested;
 const readDay=k=>data.days[k]||{done:{}}, editDay=k=>data.days[k]??={done:{}};
 function pinPrefs(k){const d=editDay(k);d.preferences??={...data.settings};return d}
 const done=(k,id)=>!!readDay(k).done[id];
@@ -154,10 +162,10 @@ const graduated=()=>data.cases.filter(ready).length;
 const caseWeek=k=>Math.floor(diff(k,'2027-01-08')/7);
 const exercises=[
  [0,'精读','选 45–90 秒带原文的音频。先听主旨，再标出三个词组，拆开一个长句。'],
- [1,'听写','不看原文，逐句听写 20–30 秒。核对漏词、拼写和连读，挑一句重听。'],
+ [1,'精听听写','不看原文，逐句听写 20–30 秒。核对漏词、拼写和连读，挑一句重听。'],
  [2,'影子跟读','从慢速到原速，稍落后原声跟读三遍。录下最后一遍，对照重音和停顿。'],
- [3,'第 3 天复习','先不看文本复述大意，再重听错句，尝试原速跟读。'],
- [7,'第 7 天复习','合上原文，再听写上周最难的一句，核对后跟读。'],
+ [3,'第 3 天复习','合上原文回想，再精读长句，检查词组是否记准。'],
+ [7,'第 7 天复习','回想上周最难的一句，对照原文找出差异。'],
  [14,'第 14 天复习','不看原文复述 30 秒，用其中一个词组讲自己的工作。']
 ];
 const enDate=(i,j)=>add(FIRST,7*i+exercises[j][0]),enId=i=>'en'+i,enScore=i=>exercises.filter((_,j)=>done(enDate(i,j),enId(i))).length;
@@ -178,6 +186,7 @@ const prep={
  '2027-01-02':'选定第一个案例','2027-01-03':'准备第一段英语'
 };
 function tasks(k){
+ if(official(k))return formalPlan(k);
  const d=readDay(k),s=k<today&&d.preferences?d.preferences:data.settings,w=weekday(k),out=[],mo=date(k).getMonth()+1;
  const at=minutes(s.study),bed=minutes(s.bed)+(minutes(s.bed)<720?1440:0);
  function push(id,t,ic,title,hint,detail,open='',arg=''){
@@ -191,26 +200,8 @@ function tasks(k){
   const en=['2026-12-29','2027-01-03'].includes(k),job=['2026-12-28','2026-12-30','2027-01-02'].includes(k);
   push('prep',at,en?'ear':job?'job':'book',prep[k],en?'找一段有原文的 45–90 秒音频':job?'从亲自做过的判断切入':'留 10 分钟，写一句自己的判断',en?exercises[0][2]:job?'先写代号和一句关键判断，细节之后再补。':'手机放远，读一个小节。合上书，想想它能解释什么、在哪些条件下不成立。',en?'english':job?'case':'journal',0);
  }
- if(official(k)){
-  enTasks(k).forEach(({i,j,title,detail},idx)=>push(enId(i),at+idx*5+(idx>0?10:0),'ear','英语 · '+title,'第 '+pad(i+1)+' 段 · '+(data.english[i]?.title|| (j>2?'闭卷回想 5 分钟':'练习 15 分钟')),detail,'english',i));
-  if(k>=FIRST&&k<'2027-06-28'&&[1,3].includes(w))push('pace',at+20,'voice','PACE 说一个判断',w===1?'先说结论，给一条具体证据':'找一个反例，压缩到 30 秒','用刚读的书或今天的一次决策。先给结论，补背景、举例子，最后落回行动。问自己，什么证据会让我改主意？','journal');
-  if(k>=FIRST&&[4,5].includes(w)){
-   if(mo<=5){
-    const loop=caseWeek(k),i=Math.min(9,Math.floor(loop/2)),first=loop%2===0;
-    if(loop===20)push('case',at,'job','检查十个案例','核实结果，补齐一处细节','抽一个案例，检查证据来源、自己的贡献和方法的边界。','draw');
-    else
-    push('case',at,'job','案例 '+pad(i+1)+' · '+(w===4?(first?'找证据':'补细节'):(first?'写复盘':'脱稿讲')),w===4?'15 分钟 · 找出一处关键取舍':'35 分钟 · 讲清个人贡献和结果',first?'写下目标、难题、被放弃的方案。找一个能核对的结果，说明你亲自改变了哪一步。':'关掉笔记，依次讲 60、30、10 秒。能否回答为什么有效、何时会失效？','case',i);
-   }else push('case',at,'job','随机抽讲案例','脱稿讲，再接受一次追问','本周抽 2–3 个不同案例，优先复习还没讲顺的。对照原稿，补一个细节。','draw');
-  }
-  if(k>=FIRST&&w===6)push('week',at,'pen','做一次周回顾','10 分钟 · 留下一个调整','查看实际作息和输出，挑一个影响最大的阻碍。为下周安排一个小实验。','weekly');
-  if(testDates.includes(k))push('test',at+40,'voice',k===START?'录下表达起点':'同题表达自测','60 秒 · 对比四项标准','用手机录音回答同一个问题，再按四项标准自评。录音留在自己的设备上。','test',k);
-  if(k>=FIRST&&add(k,1).endsWith('-01'))push('method',at+50,'job','更新个人方法','用一次实践修正旧判断','记下这个月尝试的方法、实际反馈、下次修改。','method',mo);
-  if(k==='2027-06-29')push('audit',at,'job','十个案例总验收','找出最想再练的一次取舍','逐个检查是否都能脱稿说清，用最薄弱的一个回答新问题。','draw');
-  if(k===END)push('finish',at,'pen','写半年回顾','对照最初的作息、录音和笔记','对比预热期与六月的记录，回听同题录音。写一项要保持的变化、一条最有效的方法和下半年准备删掉的负担。','journal');
-  if(k>=FIRST&&k<'2027-06-28'&&w<5)push('read','13:15','book','读书 20 分钟','关掉推送，留下一句判断','午休读一小节，也可分两次读。合上书，写下“我同意什么，为什么，哪种情况例外”。','journal');
- }
  push('meal','12:30','food','好好吃饭，分次喝水','午餐有蔬菜和蛋白质，下午补水','从一顿能按时吃的饭开始。工作时把水放在视线内，起身时喝几口。');
- push('move','19:20','walk',official(k)&&[2,5].includes(w)&&!d.late?'力量练习或散步':'饭后走一走',d.late?'轻松走 5 分钟，累了就休息':k<START?'轻松走 10 分钟':'活动 15 分钟，按体力调整','从能轻松说话的速度开始。适应后可在周三、周六做熟悉的力量练习。身体不适先休息。');
+ push('move','19:20','walk','饭后走一走',d.late?'轻松走 5 分钟，累了就休息':k<START?'轻松走 10 分钟':'活动 15 分钟，按体力调整','从能轻松说话的速度开始。身体不适先休息。');
  push('screen',bed-30,'phone',d.late?'收起短视频':'用书替代短视频','短视频和短剧合计 ≤ '+s.cap+' 分钟','看一次系统屏幕时间。想点开推荐流时，把书翻开两页。晚归就直接休息。','journal');
  push('sleep',bed,'moon',d.late?'到家洗漱，直接休息':'关灯休息',d.late?'不补课，记录实际关灯时间':'目标 '+s.bed+' · 手机放远，结束今天','如比目标晚很多，先从平日的时间提前 15 分钟，稳定后再往前调。给自己留够睡眠，工作延误可在复盘里标注。','journal');
  return out.filter(t=>!d.late||t.checked||['meal','move','sleep'].includes(t.id)).sort((a,b)=>a.time-b.time);
@@ -222,8 +213,153 @@ function stats(k){
 function focusTask(k,items){
  let now=new Date(),time=now.getHours()*60+now.getMinutes(),pending=items.filter(t=>!t.checked);
  if(k!==today)return pending[0];
- const live=pending.filter(t=>t.time<=time&&time-t.time<60).pop();
- return live||pending.find(t=>t.time>time)||pending.at(-1);
+ const live=pending.filter(t=>t.time<=time&&time<(t.end??t.time+60)).pop();
+ return live||pending.find(t=>t.time>time)||(official(k)?null:pending.at(-1));
+}
+
+// The formal timetable has separate defaults. December records keep their original clock.
+const routineDefaults={wake:'08:50',study:'09:45',bed:'23:15'};
+function preferences(k){
+ const d=readDay(k),s=k<today&&d.preferences?d.preferences:data.settings;
+ if(!official(k))return s;
+ return {...routineDefaults,...s.routine,cap:s.cap};
+}
+const dayMinutes=t=>minutes(t)+(minutes(t)<720?1440:0);
+const stepDays=ds=>ds.filter(k=>Number(readDay(k).steps)>=8000).length;
+const coreStages=[
+ [5,'中文跟读','跟读一段新闻、演讲或访谈，留意停顿和重音。'],
+ [10,'专注输入','只选一个问题，读一小节书、一篇评论或一份项目材料。'],
+ [5,'理解复述','合上材料，用自己的话说清它想解决什么问题。'],
+ [10,'独立思考','提出自己的判断。找一条证据、一个反例和一个适用条件。'],
+ [10,'表达输出','任选一种完成。录音 2 分钟、写 200 字、画思维导图或写一张 Growth Card。'],
+ [5,'结构化训练','把内容整理成“事实 → 问题 → 原因 → 方案”，最后压成一句话。']
+];
+function thinking(k){
+ const w=weekday(k),test=testDates.includes(k),a=[],focus=[];
+ let intro=['挑一个本周最想想透的问题。','用 PACE 讲清一个有证据的判断。','拆解一条因果链，找出最薄弱的一环。','给周二的观点找反例，压缩到 30 秒。','找出一次关键取舍。','讲清自己的行动与结果。','挑一件本周改变你判断的事，重新解释。'][w];
+ const action=(label,name,arg='')=>a.push({label,name,arg});
+ let label=['选题与判断','PACE · 结论与证据','因果拆解','PACE · 反例与边界','项目取舍','项目复盘','本周思考'][w],credit='';
+ if(k===START){label='录下表达起点';intro='选最近的项目，记录最初的 60 秒回答。'}
+ else if(k==='2027-01-02'){label='选定案例 01';intro='想清楚你在项目中亲自做了哪个决定。';action('写案例 01','case',0)}
+ else if(k==='2027-01-03'){label='提炼本周观点';intro='选一个你愿意在下周会议里使用的判断。'}
+ else if(k==='2027-06-28'){label='回看半年判断';intro='从读书笔记中选出三条改变过工作判断的观点。'}
+ else if(k==='2027-06-29'){label='十个案例总验收';intro='选最薄弱的一个，脱稿讲完并回答追问。';action('随机抽讲','draw')}
+ else if(k===END){label='半年回顾与复测';intro='对比一月和六月的录音，留下最重要的改变。'}
+ else if([1,3].includes(w)){credit='pace';intro+=' 依次说结论、背景、例子和下一步。'}
+ else if([4,5].includes(w)){
+  credit='case';
+  const loop=caseWeek(k),i=Math.floor(loop/2);
+  if(loop<20){
+   const job=loop%2===0?(w===4?'找证据':'写复盘'):(w===4?'补细节':'脱稿讲');
+   label='案例 '+pad(i+1)+' · '+job;
+   intro=loop%2===0?'找出真实难题和放弃的方案。写下你亲自改变的细节、结果及证据来源。':'先合上笔记，分别讲 60、30、10 秒。再答“为什么有效，什么条件下会失败？”';
+   action('打开案例 '+pad(i+1),'case',i);
+  }else{
+   label=loop===20?'核对十个案例':'随机抽讲案例';intro='随机讲一个项目，答一道追问。核实数据来源、个人贡献和方法的边界。';action('随机抽讲','draw');
+  }
+ }
+ if(test){
+  if(k!==START&&k!==END)label+=' · 月末复测';
+  intro+=' 在表达输出的 10 分钟里，用手机录下同题回答，限时 60 秒。';
+  action('同题表达自评','test',k);
+ }
+ if(w===6&&k>=FIRST){intro+=' 把这个判断写进周复盘，定下一个小调整。';action('本周复盘','weekly')}
+ action('写思考卡','journal',k);
+ return {label,intro,credit,actions:a,parts:coreStages};
+}
+const enTopics=['精读','精听听写','影子跟读'];
+const enHow=[
+ '看原文，拆一个长句，圈三个词组，合上文本复述主旨。',
+ '不看原文，听写 20–30 秒。对照原文，标出漏词和连读，再听一遍。',
+ '从慢速到原速跟读三遍，录下最后一次，对照重音、连读和停顿。'
+];
+function enBlock(k){
+ const w=weekday(k),trial=k<FIRST,tail=k>'2027-06-20',due=enTasks(k);
+ const idx=trial?0:tail?23-(diff(k,'2027-06-21')%2):Math.floor(diff(k,FIRST)/7);
+ const type=trial?diff(k,START):w%3;
+ const title=w===6&&!trial?'薄弱项复习':enTopics[type];
+ const how=w===6&&!trial?'从精读、精听听写、影子跟读里选最吃力的一项，只练这一项。':enHow[type];
+ const items=due.length?due:[{i:idx,j:-1}];
+ const parts=items.map(({i,j},pos)=>{
+  const min=pos?3:15-3*(items.length-1);
+  const label=(trial?'试练 · ':'')+'第 '+pad(i+1)+' 段 · '+(j>2?'第 '+exercises[j][0]+' 天复习':title);
+  const note=data.english[i]?.title;
+  const task=(j===3?'合上原文，回想长句与词组，再精读错句。':j>3?exercises[j][2]:how);
+  return [min,label,(note?String(note)+' · ':'')+task];
+ });
+ return {title,parts,due,actions:items.map(({i})=>({name:'english',arg:i,label:'第 '+pad(i+1)+' 段 · 练习笔记'})),
+ hint:parts.map(([n])=>n).join(' + ')+' 分钟',
+ intro:trial?'用第一段音频试练，1 月 4 日进入正式循环。':tail?'最后几天只巩固旧材料。':'同一段音频滚动练习。新练和复习合计 15 分钟，到点就停。'};
+}
+function didEnglish(k){
+ const due=enTasks(k);
+ return due.length?due.every(t=>done(k,enId(t.i))):done(k,'english');
+}
+function formalPlan(k){
+ const d=readDay(k),s=preferences(k),wake=minutes(s.wake),at=minutes(s.study),bed=dayMinutes(s.bed);
+ const mind=thinking(k),en=enBlock(k),out=[],month=date(k).getMonth()+1;
+ function put(id,time,end,ic,title,hint,detail,extra={}){
+  const item={id,time,end,ic,title,hint,detail,checked:done(k,id),...extra};
+  out.push(item);
+ }
+ const journalLink={name:'journal',label:'日复盘与思考卡',arg:k};
+ put('wake',wake,wake+10,'sun','晨起唤醒','离床见阳光，喝半杯温水','起床后拉开窗帘，到窗边或户外见光。小口喝半杯温开水。');
+ put('baduan',wake+10,wake+30,'flow','晨练 · 八段锦为主','早餐前练一遍，按身体状态调整','以八段锦为主，有余力可以加一点局部瑜伽。按自己的节奏活动，身体不适时先休息。');
+ put('breakfast',wake+30,at,'food','温养早餐','温热早餐，带好午饭，听播客','稍作休息，吃温热、易消化且有蛋白质的早餐。准备好午餐，挑一期有兴趣的播客。');
+ put('think',at,at+45,'voice','晨间认知表达','45 分钟 · '+mind.label,mind.intro,mind);
+ put('english',at+45,at+60,'ear','英语 · '+en.title,en.parts.length>1?'15 分钟 · 含旧段复习':'15 分钟 · '+en.parts[0][1].split(' · '+en.title)[0],en.intro,{...en,title:'英语 · '+en.title,checked:didEnglish(k)});
+ put('commute',660,705,'walk','通勤','快走或骑行，回顾上午的观点','通勤时不刷短视频。步行时可听播客，骑行时注意路况。试着回忆早上的一句核心判断。');
+ put('meal',750,840,'food','午餐与午休','七分饱，闭目休息 20 分钟','按食欲吃到舒服，菜肴太重口可适当涮水。若已有适合自己的益生菌或辅酶 Q10 补充安排，按医嘱或产品说明执行。午休闭目养神 20 分钟。');
+ const last=add(k,1).endsWith('-01'),workLinks=last?[{name:'method',label:'更新本月方法',arg:month},journalLink]:[journalLink];
+ put('work',870,1110,'job','工作实践',last?'验证并修订本月方法 · 背诵 5 分钟':'把观点用进工作 · 背诵 5 分钟','在会议、方案或项目里试用早上的观点、模型或案例，记录结果。抽 5 分钟背诵。分次喝温水或陈皮大枣水，饿了加一小把坚果或水果。'+(last?' 今天把一次真实反馈写进本月方法。':''),{actions:workLinks});
+ put('dinner',1140,1200,'food','清淡晚餐',d.late?'按时吃饭，量力散步':'蛋白质和蔬菜 · 饭后走 10–15 分钟','吃到七分饱，少油少辣，优先蛋白质和蔬菜。饭后按体力轻松散步 10–15 分钟，步数计入全天。');
+ put('home',1290,1350,'heart','到家缓冲','洗澡护肤，有余力再泡脚','洗澡、护肤、换上睡衣。时间充裕可用舒适的温水泡脚约 15 分钟，微热即可，不必追求出汗。');
+ put('disconnect',bed-40,bed-15,'book','睡前隔离','复盘 → 朗诵 → 关手机读纸书','先看屏幕时间，短视频和短剧合计目标不超过 '+s.cap+' 分钟。把朗诵和默读放在同一本纸质书上。',{parts:[[5,'今日复盘','留下一条判断、一个应用、明天最小的一步。'],[5,'大声朗诵','选一页纸质书，读出停顿和重点。'],[15,'关手机，读纸书','把手机放远。接着默读，连同朗诵共阅读 20 分钟。']],actions:[journalLink]});
+ put('sleep',bed-15,bed,'moon',d.late?'到家直接休息':'睡前仪式',d.late?'洗漱后休息，不补课、不追步数':'调暗灯光，呼吸放松，身体扫描','调暗灯光。舒服时可做 4 组 4-7-8 呼吸，再从头到脚放松，准备自然入睡。有不适就恢复自然呼吸。目标 '+s.bed+' 关灯。',{actions:[journalLink]});
+ return out.filter(t=>!d.late||t.checked||['meal','dinner','sleep'].includes(t.id));
+}
+function toggleItem(k,id){
+ const d=pinPrefs(k);
+ if(official(k)&&id==='english'){
+  const checked=!didEnglish(k),due=enTasks(k);
+  if(due.length)due.forEach(t=>d.done[enId(t.i)]=checked);
+  else d.done.english=checked;
+  return;
+ }
+ const value=d.done[id]=!d.done[id];
+ if(official(k)&&id==='think'){
+  const {credit}=thinking(k);
+  if(credit)d.done[credit]=value;
+ }
+ if(official(k)&&id==='disconnect')d.done.read=value;
+}
+
+const slotTime=t=>fmt(t.time)+(t.end?'–'+fmt(t.end):'');
+const nowMinute=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+function showSlot(t){
+ let time=t.time;
+ const parts=(t.parts||[]).map(([n,label,hint])=>{
+  const a=time;time+=n;
+  return `<div class="slice"><span>${fmt(a)}<small>${n} 分钟</small></span><div><strong>${esc(label)}</strong><p class="small">${esc(hint)}</p></div></div>`;
+ }).join('');
+ const links=(t.actions||[]).map(({label,name,arg})=>btn(esc(label)+arrow,name,arg,'btn full')).join('');
+ const body=group(badge(t.ic)+'<b>'+slotTime(t)+'</b>'+tag((t.end-t.time)+' 分钟'))+
+ '<p>'+esc(t.detail)+'</p>'+(parts?'<div class="slotparts">'+parts+'</div>':'')+links+
+ (t.id==='english'&&t.actions.length>1?'<p class="tiny">整项勾选会同步完成上列各段。只练了部分时，可点进对应笔记单独勾选。</p>':'')+
+ btn(t.checked?'撤销完成':icon('tick',18)+'标为完成','toggle',t.id,'btn primary full');
+ openSheet(t.title,stack(body));
+}
+function stepCard(k){
+ const v=readDay(k).steps,has=v!==undefined&&v!=='',n=has?Number(v):0;
+ return card(row(group(badge('walk')+'<h3>全天步数</h3>'),btn(has?'修改步数':'记录步数','steps','','pill'))+
+  row('<span class="stat">'+(has?n.toLocaleString('en-US'):'—')+' <small>/ 8,000 步</small></span>',n>=8000?tag('已达标'):'<span class="tiny">手动记录</span>','mt')+track(n,8000)+
+  '<p class="small mt4">通勤、工作间隙和饭后散步都算。'+(readDay(k).late?'晚归时优先休息。':'')+'</p>');
+}
+function stepsForm(){
+ form(cn(chosen)+' · 全天步数',input('累计步数','steps',readDay(chosen).steps,'填写手机上的当日总步数','number','inputmode="numeric" min="0" step="1"')+
+  '<p class="small">更新时直接填最新总数。满 8,000 步自动计入周回顾，留空可清除。</p>',o=>{
+   const d=pinPrefs(chosen);d.steps=o.steps===''?'':Number(o.steps);return d.steps>=8000?'全天步数已达标':'步数已保存';
+  },'保存步数');
 }
 
 const act=(a,v='')=>`data-act="${a}" data-val="${esc(v)}"`;
@@ -249,18 +385,18 @@ function calendar(){
  return `<button class="cell ${k===chosen?'on':''} ${k===today?'today':''}" ${act('goto',k)} aria-label="${cn(k)} 周${names[i]} 已完成${n}项" aria-pressed="${k===chosen}">${k===today?'今':names[i]}<b>${date(k).getDate()}</b><i class="${n===total?'all':n?'some':''}"></i></button>`}).join('')}</div>`;
 }
 function hero(k,f,n,total){
- const txt=k===today?'下一项':k>today?'日程预览':'当日回看';
- const title=f?btn(esc(f.title)+icon('right',18),'detail',f.id,'link'):'今天的安排已完成';
- return `<div class="hero">${art}<div class="eyebrow"><i class="spark"></i>${f?txt+'　'+fmt(f.time):'全部完成'}</div><h2>${title}</h2><div class="herofoot"><span>完成 <b>${n}</b> / ${total} 项</span>${track(n,total)}</div></div>`;
+ const txt=k===today?(f?.end&&f.time<=nowMinute()?'正在进行':'下一项'):k>today?'日程预览':'当日回看';
+ const title=f?btn(esc(f.title)+icon('right',18),'detail',f.id,'link'):n===total?'当天安排已完成':'今天的时段已结束';
+ return `<div class="hero">${art}<div class="eyebrow"><i class="spark"></i>${f?txt+'　'+slotTime(f):n===total?'全部完成':'早点休息'}</div><h2>${title}</h2><div class="herofoot"><span>完成 <b>${n}</b> / ${total} 项</span>${track(n,total)}</div></div>`;
 }
 function dayView(){
  const k=chosen,{items,n,total}=stats(k),f=focusTask(k,items),d=readDay(k),isToday=k===today,old=data.legacy[k];
  const stamp=k<WARM?'12 月 19 日开始预热':k<START?'预热第 '+(diff(k,WARM)+1)+' 天 · 1 月 1 日正式开始':k<=END?'正式期 · 第 '+(diff(k,START)+1)+' / 181 天':'上半年已结束';
  const picker=seg([['normal','常规日'],['late','晚归日']],'mode',d.late?'late':'normal');
- let a=calendar()+(isToday&&new Date().getHours()<5?btn('还没睡？补记前一晚的关灯时间','journal',add(k,-1),'btn full nightlink'):'')+hero(k,f,n,total)+row(`<span class="small">${stamp}</span>`,link('半年目标','nav','goal'),'mt4')+
+ let a=calendar()+(isToday&&new Date().getHours()<5?btn('还没睡？补记前一晚的关灯时间','journal',add(k,-1),'btn full nightlink'):'')+hero(k,f,n,total)+row(`<span class="small">${stamp}</span>`,(k<START?link('预览 1 月','goto',START):link('半年目标','nav','goal')),'mt4')+
  `<div class="onlywide space">${overviewCard()}</div>`;
- let rows=items.map(t=>`<div class="task ${t.checked?'done':f===t?'current':''}" id="task-${t.id}"><span class="time">${fmt(t.time)}</span>${badge(t.ic)}<button class="taskbody" ${act('detail',t.id)}><strong>${esc(t.title)}${t.open?icon('right',13):''}</strong><small>${esc(t.hint)}</small></button><button type="button" role="checkbox" aria-label="${esc(t.title)}" aria-checked="${t.checked}" class="check" ${act('toggle',t.id)}><i>${t.checked?icon('tick',17):''}</i></button></div>`).join('');
- let b=row(`<h2>${isToday?'今日':'当日'}日程</h2>`,picker,'spread')+stack((d.late?callout('','保留已完成项。今晚只管吃饭、轻活动和休息，睡眠单独记为晚归。',true):'')+card(rows,'tasks')+
+ let rows=items.map(t=>`<div class="task ${t.checked?'done':f===t?'current':''}" id="task-${t.id}"><span class="time">${fmt(t.time)}${t.end?`<span>${fmt(t.end)}</span>`:''}</span>${badge(t.ic)}<button class="taskbody" ${act('detail',t.id)}><strong>${esc(t.title)}${t.open||t.actions?icon('right',13):''}</strong><small>${esc(t.hint)}</small></button><button type="button" role="checkbox" aria-label="${esc(t.title)}" aria-checked="${t.checked}" class="check" ${act('toggle',t.id)}><i>${t.checked?icon('tick',17):''}</i></button></div>`).join('');
+ let b=row(`<h2>${isToday?'今日':'当日'}日程</h2>`,picker,'spread')+stack((d.late?callout('','保留已完成项。今晚只管吃饭、轻活动和休息，睡眠单独记为晚归。',true):'')+card(rows,'tasks')+(official(k)?stepCard(k):'')+
  card(go('pen','三句话复盘',d.idea||d.note||'留下一个判断、一个应用、明天的一步','journal',k)+
  (d.lights||d.video!==undefined&&d.video!==''?`<p class="small mt">${d.lights?'关灯 '+esc(d.lights):''}　${d.video!==undefined&&d.video!==''?'短视频 '+esc(d.video)+' 分钟':''}</p>`:''))+
  (old?legacyInfo(old):'')+`<div class="onlyphone">${overviewCard()}</div>`);
@@ -274,7 +410,9 @@ function metric(ic,name,n,total,unit='',hint=''){
  return `<div class="sep metric">${row(group(badge(ic)+'<strong>'+name+'</strong>'),`<b>${n} <small>/ ${total} ${unit}</small></b>`)}${track(n,total)}${hint?'<p class="small">'+hint+'</p>':''}</div>`;
 }
 function overviewCard(){
- const days=weekOf(chosen);
+ const days=weekOf(chosen),ds=days.filter(official);
+ if(official(chosen))return card(row('<h3>本周进度</h3>',link('看周报','nav','week'))+
+ '<div class="mt">'+metric('voice','认知表达',count(ds,'think'),ds.length,'天')+metric('ear','英语 15 分钟',ds.filter(didEnglish).length,ds.length,'天')+metric('walk','步数达标',stepDays(ds),ds.length,'天')+metric('job','半年案例',graduated(),10,'个')+'</div>');
  return card(row('<h3>进度一览</h3>',link('看周报','nav','week'))+
  `<div class="mt">${metric('moon','本周睡前收尾',count(days,'sleep'),5,'天')}${metric('walk','本周活动身体',count(days,'move'),5,'天')}${metric('job','半年案例',graduated(),10,'个')}</div>`)
 }
@@ -289,25 +427,27 @@ function weekView(){
  const days=weekOf(chosen),key=days[0],r=data.weeks[key]||{},numbers=days.map(stats),portion=numbers.reduce((s,i)=>s+i.n,0),total=numbers.reduce((s,i)=>s+i.total,0);
  const chart=`<div class="chart">${numbers.map(({n,total},i)=>`<button ${act('goto',days[i])} class="${chosen===days[i]?'on':''}" aria-label="查看${cn(days[i])}"><small>${n}/${total}</small><span class="stick"><i style="height:${n/total*100}%"></i></span><b>${names[i]}</b></button>`).join('')}</div>`;
  const h=heading('每周回顾',key.slice(0,4)+' · '+cn(key)+' – '+cn(days[6]),arrows());
- const e=days.flatMap(k=>enTasks(k).map(t=>done(k,enId(t.i))));
+ 
  let a=card(row('<h3>全周日程</h3>',tag('完成 '+portion+' / '+total+' 项'))+chart+'<p class="tiny mt">轻点柱形查看当天，整周合计含未到的日程。</p>')+
  card('<h3>作息与屏幕时间</h3>'+`<div class="list mt">${row('平均关灯','<b>'+avgLog(days,'lights',true)+'</b>')}${row('平均睡眠','<b>'+avgLog(days,'hours')+'</b>')}${row('平均精力','<b>'+avgLog(days,'energy')+'</b>')}${row('短视频与短剧日均','<b>'+avgLog(days,'video')+'</b>')}${row('晚归日','<b>'+days.filter(k=>readDay(k).late).length+' 天</b>')}</div><p class="small mt">均值仅使用复盘里填写的天数。</p>`)+
  card(go('pen','周复盘',r.change||'哪件事值得保留？下周只改一件事。','weekly')+(r.keep?'<p class="small note mt">'+esc(r.keep)+'</p>':''));
  let full=days.filter(official);
- let b=card('<h2>五个方向</h2><div class="mt">'+metric('moon','按时关灯',sleepCount(days),5,'天','晚归单列。已活动 '+count(days,'move')+' 天，按时吃饭补水 '+count(days,'meal')+' 天。')+
- (full.length?metric('voice','PACE 表达',count(days,'pace'),Math.max(0,full.filter(k=>k>=FIRST&&k<'2027-06-28'&&[1,3].includes(weekday(k))).length),'次','周二讲证据，周四补反例。')+
- metric('job','案例练习',count(days,'case'),full.filter(k=>k>=FIRST&&[4,5].includes(weekday(k))).length,'次','半年已通过 '+graduated()+' 个案例。')+
- metric('ear','英语练习',e.filter(Boolean).length,e.length,'项','精读、听写、跟读和到期复习分别计数。')+
- metric('book','读书 20 分钟',count(days,'read'),full.filter(k=>k>=FIRST&&k<'2027-06-28'&&weekday(k)<5).length,'天','本周短视频限时达标 '+count(days,'screen')+' 天。'):metric('phone','短视频限时',count(days,'screen'),5,'天','预热期先观察作息，正式练习从 1 月开始。'))+'</div>')+
+ let b=card('<h2>五个方向</h2><div class="mt">'+metric('moon','按时关灯',sleepCount(days),5,'天','晚归单列。本周午餐打卡 '+count(days,'meal')+' 天。')+
+ (full.length?metric('walk','每天 8,000 步',stepDays(full),full.length,'天','八段锦 '+count(full,'baduan')+' 天。')+
+ metric('voice','认知表达 45 分钟',count(full,'think'),full.length,'天','其中 PACE 专项 '+count(full,'pace')+' 次。周二讲证据，周四找反例。')+
+ metric('job','案例练习',count(full,'case'),full.filter(k=>k>=FIRST&&[4,5].includes(weekday(k))).length,'次','半年已通过 '+graduated()+' 个案例。')+
+ metric('ear','英语 15 分钟',full.filter(didEnglish).length,full.length,'天','精读、精听听写、影子跟读轮换，每天选一个重点。')+
+ metric('book','读书 20 分钟',count(full,'read'),Math.min(full.length,5),'天','睡前朗诵和默读合计 20 分钟。短视频限时达标 '+count(full,'screen')+' 天。'):metric('phone','短视频限时',count(days,'screen'),5,'天','预热期先观察作息，正式练习从 1 月开始。'))+'</div>')+
  (days.some(k=>readDay(k).idea||readDay(k).note)?list(days.filter(k=>readDay(k).idea||readDay(k).note).map(k=>go('book',md(k)+' · '+(readDay(k).book||'日记'),readDay(k).idea||readDay(k).note,'journal',k)).join('')):'');
  return h+layout(stack(a),stack(b,'mobilegap'));
 }
 function goalsView(){
  const ds=formalDays,n=seq(24).filter(i=>enScore(i)===6).length,methodN=Object.values(data.methods).filter(tried).length;
- const meter=card(metric('moon','规律作息',sleepCount(ds),125,'天','每周争取 5 天按目标关灯。晚归另记，活动 '+count(ds,'move')+' 天，吃饭补水 '+count(ds,'meal')+' 天。')+
- metric('voice','逻辑与表达',count(ds,'pace'),50,'次','每周两次 PACE。元旦和每月末录同一题，比较结论、理由、证据和边界。')+
+ const meter=card(metric('moon','规律作息',sleepCount(ds),125,'天','每周争取 5 天按目标关灯。晚归另记，午餐打卡 '+count(ds,'meal')+' 天。')+
+ metric('walk','步数达标',stepDays(ds),181,'天','全天累计 8,000 步。八段锦 '+count(ds,'baduan')+' 天。')+
+ metric('voice','认知表达 45 分钟',count(ds,'think'),181,'天','其中 PACE 专项 '+count(ds,'pace')+' / 50 次。元旦和每月末录同一题，比较结论、理由、证据和边界。')+
  metric('job','能脱稿讲的案例',graduated(),10,'个','每月两个，五月写完。复盘、三种时长和追问都通过才计入。方法已验证 '+methodN+' 轮。')+
- metric('ear','英语完整复习',n,24,'段','一周一段，精读、听写、影子跟读，再复习三轮。')+
+ metric('ear','英语完整复习',n,24,'段','每天 15 分钟，已练 '+ds.filter(didEnglish).length+' 天。每段完成六个节点后计入。')+
  metric('book','读书与减少刷屏',count(ds,'read'),125,'天','每周读 5 天，每次 20 分钟。短视频和短剧控制在 '+data.settings.cap+' 分钟内，已达标 '+count(ds,'screen')+' 天。')+
  `<p class="tiny mt">习惯按 25 个完整周设建议值，统计范围为 1 月 1 日至 6 月 30 日。案例按库内已通过数统计。</p>`);
  let road=card('<h2>每月重点</h2><p class="small mt4">点月份可查看对应日程</p><div class="mt">'+route.map(([m,t,s,k])=>`<div class="sep row step"><button class="num" ${act('goto',k)}>${m} ›</button><div><b>${t}</b><p class="small">${s}</p></div></div>`).join('')+'</div>');
@@ -337,7 +477,7 @@ function bookView(){
   a=stack(card(row('<h3>读书与思考卡</h3>',btn('写一条','journal',chosen,'pill'))+`<div class="list mt">${ds.map(k=>go('book',cn(k)+' · '+(data.days[k].book||'思考卡'),data.days[k].idea||data.days[k].note||data.days[k].apply||'查看笔记','journal',k)).join('')||'<p class="small">合上书后，用一句话记下你自己的判断。</p>'}</div>`));
   b=stack(card('<h3>周复盘</h3><div class="list mt">'+(ws.map(k=>go('pen',cn(k)+' 起',data.weeks[k].change||data.weeks[k].keep||'查看记录','weekly',k)).join('')||'<p class="small">周日留 10 分钟，看看哪些习惯值得继续。</p>')+'</div>')+card(go('clock','旧版记录',Object.keys(data.legacy).length+' 天 · 保留历史打卡与复盘','history')));
  }
- return top+ (section==='english'?'<div class="mt">'+callout('每周一段，共 24 段','周一精读、周二听写、周三影子跟读。第 3、7、14 天闭卷复习，勾选与对应日程同步。')+'</div>':'')+
+ return top+ (section==='english'?'<div class="mt">'+callout('每周一段，共 24 段','每天 15 分钟，周一至周六按精读、精听听写、影子跟读轮转两遍，周日挑一项巩固。第 3、7、14 天的复习算在当日 15 分钟内。')+'</div>':'')+
  '<div class="space">'+layout(a,'<div class="mobilegap">'+b+'</div>')+'</div>';
 }
 const sheet=$('sheet');
@@ -367,7 +507,7 @@ function journal(k){
  area('我的判断和证据','idea',d.idea,'我的判断是… 因为… 一个具体例子是…')+
  area('适用条件与行动','apply',d.apply,'什么时候不成立？可以用在哪次工作里？')+
  area('明天最小的一步','note',d.note,'下一步我会…'),o=>{
- const item=pinPrefs(k);Object.assign(item,o);const prefs=k<today?item.preferences:data.settings;
+ const item=pinPrefs(k);Object.assign(item,o);const prefs=preferences(k);
  if(o.video!=='')item.done.screen=Number(o.video)<=prefs.cap;
  if(o.lights&&!item.late){
  const min=t=>minutes(t)<720?minutes(t)+1440:minutes(t);
@@ -415,7 +555,7 @@ function english(i){
  const o=data.english[i]||{};
  form('英语 · 第 '+pad(i+1)+' 段',input('材料名称或来源','title',o.title,'采访、新闻或播客，带原文 45–90 秒')+
  area('精读与听写','text',o.text,'长句结构、三个词组、我的听写原文…')+area('错句与跟读','mistakes',o.mistakes,'哪里漏听了？标出连读和重音，复习时重听。')+
- '<div><h3>六步练习</h3><p class="small mt4">勾选同步到计划日。延后完成也在这里补记。</p></div>'+
+ '<div><h3>六个复习节点</h3><p class="small mt4">勾选与计划日同步。有多段的日子，全部完成才计一次英语打卡。其余巩固日直接在日程勾选。</p></div>'+
  exercises.map(([n,title,h],j)=>'<div>'+tick(title,'step'+j,done(enDate(i,j),enId(i)),'<small>'+md(enDate(i,j))+'</small>')+'<p class="small">'+h+'</p></div>').join(''),
  f=>{data.english[i]={title:f.title,text:f.text,mistakes:f.mistakes};exercises.forEach((_,j)=>{let k=enDate(i,j);if(done(k,enId(i))!==f['step'+j])editDay(k).done[enId(i)]=f['step'+j]});return '本段完成 '+enScore(i)+' / 6 步'});
 }
@@ -434,16 +574,24 @@ function navigate(k,v='day'){
  sheet.close();chosen=k;view=v;render(true);
 }
 function settings(){
- const s=data.settings;
- form('设置与备份',`<div class="duo">${input('晨起','wake',s.wake,'','time','required')}${input('晨间练习','study',s.study,'','time','required')}</div>
+ const formal=official(chosen),s=formal?{...routineDefaults,...data.settings.routine,cap:data.settings.cap}:data.settings;
+ form('设置与备份',callout(formal?'2027 年上半年作息':'预热期作息',formal?'起床后预留 10 分钟唤醒、20 分钟晨练。认知训练与英语共 60 分钟。关灯前留 40 分钟收尾。':'此处只调整预热期时间。切换到 1 月日程可设置正式作息。短视频上限两阶段通用。')+`<div class="duo">${input('晨起','wake',s.wake,'','time','required')}${input(formal?'认知训练开始':'晨间练习','study',s.study,'','time','required')}</div>
  <div class="duo">${input('目标关灯','bed',s.bed,'','time','required')}${input('短视频上限 / 分钟','cap',s.cap,'','number','min="0" max="300" required')}</div>`+
  callout('给晚归留余地','先选一个能做到的关灯时间，稳定后再提前 15 分钟。凌晨关灯归在前一晚，实际时间可在日复盘填写。')+
  `<div><h3>我的记录</h3><p class="small mt4">只存在当前设备的这个浏览器。清理浏览数据、改用其他浏览器或换手机前，请先导出。备份含个人笔记，请妥善保管。</p>
  <div class="duo mt">${btn('导出备份','export','','btn line')}${btn('导入备份','import','','btn line')}</div></div>${go('clock','旧版记录',Object.keys(data.legacy).length+' 天 · 旧版案例已转为草稿','history')}`,
  o=>{
- if(minutes(o.wake)>=minutes(o.study)||minutes(o.study)>690)throw Error('晨间练习请安排在起床后、11:30 前。');
- if(minutes(o.bed)>300&&minutes(o.bed)<1200)throw Error('目标关灯请选 20:00 至次日 05:00。');
- data.settings={...o,cap:Number(o.cap)};if(data.days[today])data.days[today].preferences={...data.settings};
+ if(formal){
+  if(minutes(o.wake)+45>minutes(o.study)||minutes(o.study)>600)throw Error('请给晨起、运动和早餐共留至少 45 分钟。认知训练最晚 10:00 开始，11:00 通勤。');
+  if(dayMinutes(o.bed)<1390||dayMinutes(o.bed)>1740)throw Error('目标关灯可选 23:10 至次日 05:00，给到家后的安排留足时间。');
+  data.settings.routine={wake:o.wake,study:o.study,bed:o.bed};
+ }else{
+  if(minutes(o.wake)>=minutes(o.study)||minutes(o.study)>690)throw Error('晨间练习请安排在起床后、11:30 前。');
+  if(minutes(o.bed)>300&&minutes(o.bed)<1200)throw Error('目标关灯请选 20:00 至次日 05:00。');
+  Object.assign(data.settings,o);
+ }
+ data.settings.cap=Number(o.cap);
+ if(data.days[today])data.days[today].preferences={...data.settings};
  },'保存设置');
 }
 function historyView(){
@@ -460,6 +608,7 @@ function picker(){
 }
 function detail(id){
  const t=tasks(chosen).find(t=>t.id===id);if(!t)return;
+ if(t.end)return showSlot(t);
  const names={case:'打开案例',english:'练习这段英语',journal:'打开日复盘',test:'开始自评',method:'记录方法',weekly:'写周复盘',draw:'抽一个案例',settings:'调整作息'};
  openSheet(t.title,stack(group(badge(t.ic)+'<b>'+fmt(t.time)+'</b><span class="small">'+esc(t.hint)+'</span>')+
  '<p>'+t.detail+'</p>'+(t.open?btn(names[t.open]+arrow,t.open,t.arg,'btn full'):'')+
@@ -475,10 +624,11 @@ function handle(a,v){
  if(a==='mode'){editDay(chosen).late=v==='late';refresh();return}
  if(a==='detail')return detail(v);
  if(a==='toggle'){
-  const d=pinPrefs(chosen);d.done[v]=!d.done[v];
+  toggleItem(chosen,v);
   sheet.close();refresh();return;
  }
  if(a==='section'){section=v;render(true);return}
+ if(a==='steps')return stepsForm();
  if(a==='settings')return settings();
  if(a==='history')return historyView();
  if(a==='journal')return journal(v||chosen);
