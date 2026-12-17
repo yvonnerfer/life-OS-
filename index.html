@@ -33,6 +33,24 @@ dialog{width:min(100%,530px);max-width:100%;color:inherit;background:#fff;border
 .nightlink{margin:0 auto 12px}.hero h2 .link{max-width:79%;line-height:1.35}.go strong,.go small{overflow-wrap:anywhere}dialog input[type=time],dialog input[type=date]{text-align:left}
 .time>span{display:block;font-weight:450;font-size:12px;line-height:1.35;margin-top:2px;color:var(--sub)}.slice{display:flex;gap:12px;align-items:flex-start;padding:10px 0}.slice>span{width:52px;flex:none;font-weight:620;color:var(--teal);font-size:14px}.slice small{display:block;font-size:12px;font-weight:450}.slice+.slice{border-top:1px solid var(--line)}.slice p{margin-top:2px}.slice>div{min-width:0;overflow-wrap:anywhere}.hero .eyebrow{font-variant-numeric:tabular-nums}#task-think:not(.done){background:linear-gradient(90deg,#eef7ef99,transparent)}#task-think strong{color:var(--teal)}.time{white-space:nowrap}
 @media(max-width:370px){.time>span{font-size:11px}.slice{gap:6px}.taskbody strong{line-height:1.36}}
+
+.reportmenu{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 20px}
+.reportmenu .seg{flex:1;max-width:330px}.reportmenu button{min-height:37px}.reportmenu .pill{padding-inline:13px;font-size:13px}
+.monthlead{margin:22px 0 16px}.monthlead .stat{font-size:22px;white-space:nowrap}.monthlead p{margin:5px 0}
+.monthplot,.monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.monthplot button{display:flex;align-items:center;flex-direction:column;justify-content:flex-end;min-width:0;gap:8px;min-height:136px;padding:7px 0;border-radius:10px;font-size:12px;color:var(--sub)}
+.monthplot b{font-size:clamp(10px,2.8vw,13px);line-height:1.6;letter-spacing:-.3px}.monthplot .meter{height:80px;background:#edf1ed;border-radius:8px;width:55%;max-width:30px;display:flex;align-items:flex-end;overflow:hidden}
+.monthplot .meter i{width:100%;border-radius:8px;background:#79a98f}
+.monthplot .selected{color:var(--teal);background:#eef6ef;font-weight:650}.monthplot .selected .meter{background:#dcebe1}.monthplot .selected i{background:var(--teal)}
+.monthgrid.labels{margin:15px 0 7px;text-align:center;color:var(--sub);font-size:12px}
+.monthgrid button{font-size:13px;font-weight:570;min-width:0;padding:5px 0;background:#f6f7f4;min-height:44px}
+.monthgrid .logged{color:#155a4c;background:#e1f1e7}.monthgrid button small{display:block;color:inherit;font-weight:450;font-size:11px;line-height:1.4;min-height:15px}
+.summaryline{padding:14px 0;border-radius:0;font-size:14px}.summaryline b{white-space:nowrap}.summaryline+.summaryline{border-top:1px solid var(--line)}.summaryline small{font-size:12px}.summaryline .rowdetail{display:block;margin-top:3px}.summaryline.chosen b{color:var(--teal)}
+#exportRange{display:block;width:100%;font:inherit;font-size:16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px}
+@media(min-width:930px){.reportmenu{margin:0 0 26px}.monthlead .stat{font-size:25px}}
+@media(max-width:425px){.seg button[data-act="dim"]{padding:7px 1px}.summaryline{gap:7px}.summaryline .rowdetail{font-size:11px}.monthgrid button small{font-size:10px}}
+@media(max-width:370px){.reportmenu .seg button{padding-inline:6px}.reportmenu .pill{font-size:12px;padding-inline:9px}.summaryline{font-size:13px}.monthplot,.monthgrid{gap:2px}.monthlead .stat{font-size:19px}}
+
 </style>
 </head>
 <body>
@@ -46,6 +64,7 @@ dialog{width:min(100%,530px);max-width:100%;color:inherit;background:#fff;border
 <script>
 'use strict';
 const paths={
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  flow:'M13 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM3 8l5 2 6-2 7 2M12 9l-1 6-5 6m5-6 5 1 2 5',
  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0',
  moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14ZM17 3v6m-3-3h6',
@@ -560,11 +579,278 @@ function english(i){
  f=>{data.english[i]={title:f.title,text:f.text,mistakes:f.mistakes};exercises.forEach((_,j)=>{let k=enDate(i,j);if(done(k,enId(i))!==f['step'+j])editDay(k).done[enId(i)]=f['step'+j]});return '本段完成 '+enScore(i)+' / 6 步'});
 }
 
+// Read-only views. The daily record and the English checklist stay the sources of truth.
+const monthDays=[seq(13).map(i=>add(WARM,i)),...seq(6).map(i=>formalDays.filter(k=>date(k).getMonth()===i))];
+const monthName=m=>m===0?'预热':m===7?'上半年':m+'月';
+const monthIndex=k=>k<START?0:k>END?6:Number(k.slice(5,7));
+const reportRange=m=>m===7?formalDays:monthDays[m];
+const reportLabel=m=>m===0?'2026 年 12 月预热期':m===7?'2027 年上半年':'2027 年 '+m+' 月';
+const isFilled=v=>v!==null&&v!==undefined&&v!=='';
+const numberOrNull=v=>isFilled(v)&&Number.isFinite(Number(v))?Number(v):null;
+const readAvg=values=>values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+function reportDay(k){
+ const d=readDay(k),formal=official(k),num=key=>numberOrNull(d[key]);
+ const lights=/^([01]\d|2[0-3]):[0-5]\d$/.test(d.lights)?dayMinutes(d.lights):null;
+ const active=!!(d.late||['hours','lights','energy','video','steps','book','idea','apply','note'].some(key=>isFilled(d[key]))||Object.values(d.done).some(Boolean));
+ const check=(v,allowed=true)=>active&&allowed?Number(!!v):null;
+ const steps=num('steps');
+ return {k,active,hours:num('hours'),lights,steps,video:num('video'),energy:num('energy'),
+  sleep:check(d.done.sleep&&!d.late),late:check(d.late),move:check(d.done.move,!formal),
+  baduan:check(d.done.baduan,formal),walk:steps===null?null:Number(steps>=8000),
+  read:check(d.done.read,formal),en:check(formal&&didEnglish(k),formal),talk:check(d.done.think,formal),
+  pace:check(d.done.pace,formal),case:check(d.done.case,formal)};
+}
+const indicators=[
+ ['hours','平均睡眠','小时','avg'],['steps','日均步数','步','avg'],['read','阅读打卡','天'],['en','英语练习','天'],['talk','认知表达','天'],
+ ['lights','平均关灯','时间','avg'],['sleep','按时关灯','天'],['late','晚归','天'],['baduan','八段锦','天'],['walk','步数达标','天'],['pace','PACE 专项','次'],['case','案例练习','次'],['video','短视频日均','分钟','avg'],['energy','平均精力','分','avg'],['move','餐后活动','天']
+];
+const panels=[
+ ['moon','睡眠','hours','日复盘里填写的睡眠时长。凌晨关灯算在前一晚。'],
+ ['walk','运动','steps','按手动记录的总步数算平均，每天满 8,000 步算达标。'],
+ ['book','阅读','read','按阅读打卡统计。正式期勾选睡前隔离，会同时记录一次阅读。'],
+ ['ear','英语','en','同一天有多段到期，全部勾完计 1 天。补记归入原计划日。'],
+ ['voice','表达','talk','按晨间认知表达打卡统计。每月底用同题自评比较表达质量。']
+];
+function summarize(ds){
+ const days=ds.map(reportDay);
+ const r={ds,days,n:days.filter(d=>d.active).length,samples:{}};
+ for(const [key,,,op] of indicators){
+  const values=days.map(d=>d[key]).filter(isFilled);
+  r.samples[key]=values.length;
+  r[key]=op==='avg'?readAvg(values):values.length?values.reduce((a,b)=>a+b,0):null;
+ }
+ return r;
+}
+const pretty=(n,key)=>!isFilled(n)?'—':key==='lights'?fmt(Math.round(n)):key==='hours'||key==='energy'?n.toFixed(1):Math.round(n).toLocaleString('en-US');
+const unitFor=key=>indicators.find(a=>a[0]===key)[2];
+const valueText=(r,key)=>pretty(r[key],key)+(r[key]===null||key==='lights'?'':' '+unitFor(key));
+let chosenMonth=monthIndex(chosen),dimension=0;
+function monthDelta(m,key,reports){
+ if(m<2||reports[m].ds[0]>today||reports[m].days.some(d=>d.k>today&&d.active))return '';
+ let current=reports[m],prior=reports[m-1],label='比上月';
+ if(current.ds.at(-1)>today){
+  const n=Math.min(prior.ds.length,date(today).getDate());
+  current=summarize(current.ds.slice(0,n));prior=summarize(prior.ds.slice(0,n));label='较上月同期（前 '+n+' 天）';
+ }
+ if(current[key]===null||prior[key]===null)return '';
+ const v=x=>Number(x.toFixed(key==='hours'?1:0)),diff=v(v(current[key])-v(prior[key]));
+ return diff===0?label+'持平':label+(diff>0?'多 ':'少 ')+pretty(Math.abs(diff),key)+' '+unitFor(key);
+}
+function reportPlot(all,key){
+ const max=Math.max(1,...all.map(r=>r[key]??0));
+ return '<div class="monthplot">'+all.map((r,m)=>{
+  const n=r[key],current=m===chosenMonth,pct=100*(n??0)/max;
+  return `<button type="button" class="${current?'selected':''}" aria-pressed="${current}" ${act('month',m)} aria-label="${monthName(m)} ${valueText(r,key)}"><b>${pretty(n,key)}</b><span class="meter"><i style="height:${pct}%"></i></span><span>${monthName(m)}</span></button>`
+ }).join('')+'</div>';
+}
+function switchReport(){
+ return `<div class="reportmenu">${seg([['week','每周回顾'],['trends','月度趋势']],'nav',view)}${btn(icon('download',16)+'导出 Excel','excel','','pill')}</div>`;
+}
+function trendsView(){
+ const m=chosenMonth,all=monthDays.map(summarize),r=all[m];
+ const [ic,name,key,desc]=panels[dimension];
+ const diffText=monthDelta(m,key,all);
+ const top=row(`<div><div class="pre">${reportLabel(m)}</div><h1>月度趋势</h1></div>`,tag(r.n+' 天有记录'),'topline');
+ const tabs=seg(panels.map((p,i)=>[String(i),p[1]]),'dim',String(dimension));
+ const title=indicators.find(a=>a[0]===key)[1];
+ const preview=r.days.some(d=>d.k>today&&d.active);
+ const expl=preview?'含预填日期的记录，不做环比。':m===0&&dimension>0?'正式打卡从 1 月 1 日开始。':r[key]===null?'暂无该项记录。':diffText||'';
+ const plot=card(tabs+`<div class="monthlead">${row(group(badge(ic)+'<b>'+title+'</b>'),'<span class="stat">'+valueText(r,key)+'</span>')}<p class="tiny">${expl||'点下方月份切换查看'}</p></div>`+reportPlot(all,key)+`<p class="small mt">${desc}</p><p class="tiny mt4">点柱形切换月份。横线表示暂无数据。</p>`);
+ const testsHere=testDates.filter(k=>r.ds.includes(k)&&data.tests[k]).map(k=>md(k)+' 自评 '+score(data.tests[k])+'/4').join('，');
+ const side=[
+  '关灯 '+valueText(r,'lights')+' · 按时 '+valueText(r,'sleep')+' · 晚归 '+valueText(r,'late'),
+  m?'达标 '+valueText(r,'walk')+' · 八段锦 '+valueText(r,'baduan'):'餐后活动 '+valueText(r,'move'),
+  '短视频日均 '+valueText(r,'video'),
+  '按日统计，同日复习合并计算',
+  'PACE '+valueText(r,'pace')+' · 案例练习 '+valueText(r,'case')+(testsHere?'。'+testsHere:'')
+ ];
+ const statsRows=panels.map(([ic,name,key],i)=>{
+  const label=i===0?'平均睡眠':i===1?'日均步数':name+'打卡';
+  const denom=i<2?' · 记录 '+r.samples[key]+' 天':'';
+  return `<button class="row full summaryline ${i===dimension?'chosen':''}" ${act('dim',i)}>${badge(ic)}<span class="grow left"><b>${label}</b><small>${denom}</small><small class="rowdetail">${!m&&i>=3?'1 月开启':side[i]}</small></span><b>${valueText(r,key)}</b></button>`
+ }).join('');
+ const summary=card(row('<h2>'+monthName(m)+'小结</h2>','<small>'+md(r.ds[0])+' – '+md(r.ds.at(-1))+'</small>')+'<div class="mt">'+statsRows+'</div><p class="tiny mt4">均值只用填写过的日期。天数只统计已打卡的日期。</p>');
+ const head=`<div class="monthgrid labels">${[...names].map(n=>'<span>'+n+'</span>').join('')}</div>`;
+ const cells=seq(weekday(r.ds[0])).map(()=>'<span></span>').join('')+r.days.map(d=>{
+  const n=d[key],text=d.active&&isFilled(n)?(dimension<2?pretty(n,key):n?'✓':'·'):'';
+  return `<button ${act('goto',d.k)} class="${text&&text!=='·'?'logged':''}" aria-label="${cn(d.k)} ${name} ${text||'未记录'}">${date(d.k).getDate()}<small>${text}</small></button>`
+ }).join('');
+ const calendar=card(row('<h3>'+name+'日历</h3>','<small>点日期查看日程</small>')+head+'<div class="monthgrid">'+cells+'</div><p class="tiny mt">'+(dimension<2?title.replace('平均','').replace('日均','')+'以'+unitFor(key)+'计，空白为未填。':'勾号代表完成，圆点代表当天有其他记录。')+'</p>');
+ return top+layout(stack(plot+'<div class="onlywide">'+calendar+'</div>'),stack(summary+'<div class="onlyphone">'+calendar+'</div>'+card(go('download','导出复盘表','选择单月或上半年 · Excel 工作簿','excel')),'mobilegap'));
+}
+function exportPanel(){
+ const m=view==='trends'?chosenMonth:chosen>END?7:monthIndex(chosen);
+ const opts=[m,7,...seq(7).filter(i=>i!==m)].map(i=>`<option value="${i}">${reportLabel(i)}</option>`).join('');
+ openSheet('导出 Excel',stack(`<label>复盘范围<select id="exportRange">${opts}</select></label>`+
+  callout('月度汇总与每日明细','包含睡眠、运动、阅读、英语、表达和已记录的日程打卡。上半年统计 1 至 6 月，12 月预热期可单独导出。')+
+  '<label class="tick"><input id="includeNotes" type="checkbox">附上私人笔记和复盘文字</label>'+
+  '<p class="small">勾选后将附上所选期间的日记、周复盘、自评及方法实践。半年导出还包含当前案例和英语笔记。请妥善保管。</p>'+
+  '<p class="error" id="downloadError" role="alert"></p>'+btn(icon('download',18)+'下载 .xlsx','download','','btn primary full')+
+  '<p class="tiny">文件在本机生成。恢复网页记录仍请使用「导出备份」保存的 JSON 文件。</p>'));
+}
+
+const excelParts={"xl/workbook.xml":"<?xml version='1.0' encoding='UTF-8'?>\n<x:workbook xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><x:sheets><x:sheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"月度汇总\" sheetId=\"1\" r:id=\"Rd8a088ad8e124183\"/><x:sheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"每日记录\" sheetId=\"2\" r:id=\"Refe0cc733eee4218\"/><x:sheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"日程打卡\" sheetId=\"3\" r:id=\"R42333bd1d2294052\"/><x:sheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"复盘笔记\" sheetId=\"4\" r:id=\"R9b73af8899ba45aa\"/></x:sheets><x:definedNames><x:definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">'每日记录'!$1:$6</x:definedName><x:definedName name=\"_xlnm.Print_Titles\" localSheetId=\"2\">'日程打卡'!$1:$6</x:definedName><x:definedName name=\"_xlnm.Print_Titles\" localSheetId=\"3\">'复盘笔记'!$1:$6</x:definedName></x:definedNames><x:calcPr calcMode=\"autoNoTable\" iterate=\"1\" iterateCount=\"100\" iterateDelta=\"0.001\"/></x:workbook>","xl/styles.xml":"<?xml version='1.0' encoding='UTF-8'?>\n<x:styleSheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><x:numFmts count=\"6\"><x:numFmt numFmtId=\"200\" formatCode=\"#,##0\"/><x:numFmt numFmtId=\"201\" formatCode=\"0.0\"/><x:numFmt numFmtId=\"202\" formatCode=\"yyyy-mm-dd\"/><x:numFmt numFmtId=\"203\" formatCode=\"hh:mm\"/><x:numFmt numFmtId=\"204\" formatCode=\"m&quot;月&quot;\"/><x:numFmt numFmtId=\"205\" formatCode=\"0.0%\"/></x:numFmts><x:fonts count=\"8\"><x:font><x:sz val=\"11\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:sz val=\"10\"/><x:color rgb=\"FF173630\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:b/><x:sz val=\"14\"/><x:color rgb=\"FF104D45\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:sz val=\"10\"/><x:color rgb=\"FF588377\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:i/><x:sz val=\"10\"/><x:color rgb=\"FF4A655C\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:b/><x:sz val=\"10\"/><x:color rgb=\"FF144F45\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:b/><x:sz val=\"10\"/><x:color rgb=\"FF10584C\"/><x:name val=\"Helvetica Neue\"/></x:font><x:font><x:sz val=\"10\"/><x:color rgb=\"FFDAE6E0\"/><x:name val=\"Helvetica Neue\"/></x:font></x:fonts><x:fills count=\"4\"><x:fill><x:patternFill patternType=\"none\"/></x:fill><x:fill><x:patternFill patternType=\"gray125\"/></x:fill><x:fill><x:patternFill patternType=\"solid\"><x:fgColor rgb=\"FFF2F2F2\"/></x:patternFill></x:fill><x:fill><x:patternFill patternType=\"solid\"><x:fgColor rgb=\"FFDFEEE7\"/></x:patternFill></x:fill></x:fills><x:borders count=\"2\"><x:border><x:left/><x:right/><x:top/><x:bottom/><x:diagonal/></x:border><x:border><x:left/><x:right/><x:top/><x:bottom style=\"thin\"><x:color rgb=\"FFA6C5BB\"/></x:bottom><x:diagonal/></x:border></x:borders><x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf></x:cellStyleXfs><x:cellXfs count=\"23\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"center\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"200\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"201\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"202\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"203\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"204\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"205\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"right\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"left\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"left\" vertical=\"center\" wrapText=\"1\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"6\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"left\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"6\" fillId=\"3\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"left\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><x:alignment horizontal=\"center\" vertical=\"center\"/></x:xf><x:xf numFmtId=\"0\" fontId=\"7\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><x:alignment vertical=\"center\"/></x:xf></x:cellXfs><x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\"/></x:cellStyles></x:styleSheet>","xl/theme/theme1.xml":"<?xml version=\"1.0\" encoding=\"utf-8\"?><a:theme name=\"ChatGPT\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:themeElements><a:clrScheme name=\"ChatGPT\"><a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\" /></a:dk1><a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\" /></a:lt1><a:dk2><a:srgbClr val=\"0E2841\" /></a:dk2><a:lt2><a:srgbClr val=\"E8E8E8\" /></a:lt2><a:accent1><a:srgbClr val=\"156082\" /></a:accent1><a:accent2><a:srgbClr val=\"E97132\" /></a:accent2><a:accent3><a:srgbClr val=\"196B24\" /></a:accent3><a:accent4><a:srgbClr val=\"0F9ED5\" /></a:accent4><a:accent5><a:srgbClr val=\"A02B93\" /></a:accent5><a:accent6><a:srgbClr val=\"4EA72E\" /></a:accent6><a:hlink><a:srgbClr val=\"467886\" /></a:hlink><a:folHlink><a:srgbClr val=\"96607D\" /></a:folHlink></a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Helvetica Neue\" /><a:ea typeface=\"Calibri Light\" /><a:cs typeface=\"Calibri Light\" /></a:majorFont><a:minorFont><a:latin typeface=\"Helvetica Neue\" /><a:ea typeface=\"Calibri\" /><a:cs typeface=\"Calibri\" /></a:minorFont></a:fontScheme><a:fmtScheme name=\"ChatGPT\"><a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\" /></a:solidFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"67000\" /><a:lumMod val=\"110000\" /><a:satMod val=\"105000\" /></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"73000\" /><a:lumMod val=\"105000\" /><a:satMod val=\"103000\" /></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:tint val=\"81000\" /><a:lumMod val=\"105000\" /><a:satMod val=\"109000\" /></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\" /></a:gradFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"94000\" /><a:lumMod val=\"102000\" /><a:satMod val=\"103000\" /></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:shade val=\"100000\" /><a:lumMod val=\"100000\" /><a:satMod val=\"110000\" /></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"78000\" /><a:lumMod val=\"99000\" /><a:satMod val=\"120000\" /></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\" /></a:gradFill></a:fillStyleLst><a:lnStyleLst><a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"phClr\" /></a:solidFill><a:prstDash val=\"solid\" /></a:ln><a:ln w=\"19050\"><a:solidFill><a:schemeClr val=\"phClr\" /></a:solidFill><a:prstDash val=\"solid\" /></a:ln><a:ln w=\"25400\"><a:solidFill><a:schemeClr val=\"phClr\" /></a:solidFill><a:prstDash val=\"solid\" /></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst /></a:effectStyle><a:effectStyle><a:effectLst /></a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad=\"57150\" dist=\"19050\" dir=\"5400000\"><a:srgbClr val=\"000000\"><a:alpha val=\"63000\" /></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\" /></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"><a:tint val=\"95000\" /><a:satMod val=\"170000\" /></a:schemeClr></a:solidFill><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"phClr\"><a:tint val=\"93000\" /><a:shade val=\"98000\" /><a:lumMod val=\"102000\" /><a:satMod val=\"150000\" /></a:schemeClr></a:gs><a:gs pos=\"50000\"><a:schemeClr val=\"phClr\"><a:tint val=\"98000\" /><a:shade val=\"90000\" /><a:lumMod val=\"103000\" /><a:satMod val=\"130000\" /></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"phClr\"><a:shade val=\"63000\" /><a:satMod val=\"120000\" /></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\" /></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>","xl/sharedStrings.xml":"<?xml version=\"1.0\" encoding=\"utf-8\"?><x:sst xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" />","_rels/.rels":"<?xml version=\"1.0\" encoding=\"utf-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"/xl/workbook.xml\" Id=\"Rbbf6cd8eaf4f4f72\" /></Relationships>","xl/_rels/workbook.xml.rels":"<?xml version=\"1.0\" encoding=\"utf-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"/xl/styles.xml\" Id=\"Rc25e4d63347740c5\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"/xl/theme/theme1.xml\" Id=\"R213b1cf4c8054d30\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"/xl/sharedStrings.xml\" Id=\"Rbc800c51750f4a3d\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"/xl/worksheets/sheet1.xml\" Id=\"Rd8a088ad8e124183\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"/xl/worksheets/sheet2.xml\" Id=\"Refe0cc733eee4218\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"/xl/worksheets/sheet3.xml\" Id=\"R42333bd1d2294052\" /><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"/xl/worksheets/sheet4.xml\" Id=\"R9b73af8899ba45aa\" /></Relationships>","[Content_Types].xml":"<?xml version=\"1.0\" encoding=\"utf-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /><Override PartName=\"/xl/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\" /><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet4.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /></Types>"};
+
+// Fill a local copy of the workbook template, without network libraries.
+function packExcel(files){
+ const enc=new TextEncoder(),chunks=[],dirs=[];
+ const table=seq(256).map(n=>{for(let i=8;i;i--)n=n&1?(n>>>1)^0xedb88320:n>>>1;return n>>>0});
+ function bytes(...ns){
+  const out=[];for(const [v,n] of ns)for(let i=0;i<n;i++)out.push((v>>>(8*i))&255);return new Uint8Array(out);
+ }
+ let pos=0,dirLen=0;
+ for(const [name,xml] of Object.entries(files)){
+  const label=enc.encode(name),buf=enc.encode(xml),n=buf.length;
+  let crc=-1;for(let b of buf)crc=(crc>>>8)^table[(crc^b)&255];crc^=-1;
+  const attrs=[[20,2],[2048,2],[0,2],[0,2],[0x5c21,2],[crc,4],[n,4],[n,4],[label.length,2],[0,2]];
+  const head=bytes([0x04034b50,4],...attrs);
+  chunks.push(head,label,buf);
+  const rec=bytes([0x02014b50,4],[20,2],...attrs,[0,2],[0,2],[0,2],[0,4],[pos,4]);
+  dirs.push(rec,label);dirLen+=rec.length+label.length;
+  pos+=head.length+label.length+n;
+ }
+ const count=dirs.length/2,end=bytes([0x06054b50,4],[0,4],[count,2],[count,2],[dirLen,4],[pos,4],[0,2]);
+ return new Blob([...chunks,...dirs,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xCol=i=>String.fromCharCode(66+i);
+const xDate=k=>Date.parse(k+'T00:00:00Z')/86400000+25569;
+const xText=t=>esc(String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/_x(?=[0-9a-f]{4}_)/gi,'_x005F_x'));
+const xCell=(v,s=18,f='')=>({v,s,f});
+const xNumber=(v,s=11)=>xCell(v,s);
+const xLabel=v=>xCell(String(v||''));
+function worksheet(title,name,note,widths,headers,rows,summary=false){
+ const end=xCol(widths.length-1);
+ const xmlRow=(idx,items,height=14,mark=false)=>{
+  let cells=mark?`<c r="A${idx}" s="22" t="inlineStr"><is><t>x</t></is></c>`:'';
+  items.forEach(({v,s,f},j)=>{
+   const addr=xCol(j)+idx;
+   if(f){
+    const type=isFilled(v)?'n':'str';
+    cells+=`<c r="${addr}" s="${s}" t="${type}"><f>${esc(f)}</f><v>${v??''}</v></c>`;
+   }else if(!isFilled(v))cells+=`<c r="${addr}" s="${s}"/>`;
+   else if(typeof v==='number'&&Number.isFinite(v))cells+=`<c r="${addr}" s="${s}"><v>${v}</v></c>`;
+   else cells+=`<c r="${addr}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xText(v)}</t></is></c>`;
+  });
+  return `<row r="${idx}" ht="${height}" customHeight="1">${cells}</row>`;
+ };
+ const columns=[2.83203125,...widths].map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join('');
+ const pane=summary?'':'<pane xSplit="2" ySplit="6" topLeftCell="C7" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="C7" sqref="C7"/>';
+ const body=xmlRow(2,widths.map((_,j)=>xCell(j?null:title,j?3:4)),24)+xmlRow(3,[xCell(name,5)])+xmlRow(5,[xCell(note,6)],18)+xmlRow(6,headers.map(t=>xCell(t,9)),14,true)+
+  rows.map((r,j)=>xmlRow(j+7,r,r.height||14)).join('');
+ const filter=summary||!rows.length?'':`<autoFilter ref="B6:${end}${rows.length+6}"/>`;
+ return `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${columns}</cols><sheetData>${body}</sheetData>${filter}<pageMargins left="0.25" right="0.25" top="0.25" bottom="0.25" header="0" footer="0"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+}
+const dayFields=['hours','lights','sleep','steps','baduan','read','en','talk','pace','video','energy','late','case','move'];
+const xStyle=key=>key==='lights'?14:['hours','energy'].includes(key)?12:11;
+const xValue=(key,v)=>key==='lights'&&isFilled(v)?v/1440:v;
+function overviewXML(m,ds,label){
+ const months=m===7?[1,2,3,4,5,6,7]:[m];
+ const groups=months.map(i=>summarize(reportRange(i)));
+ const metrics=[
+  ['有记录天数','n','sum'],['平均睡眠（小时）','hours','avg'],['睡眠记录天数','hours','num'],
+  ['平均关灯时间','lights','avg'],['按时关灯天数','sleep'],['晚归天数','late'],
+  ...(m===0?[['餐后活动天数','move']]:[['日均步数','steps','avg'],['步数记录天数','steps','num'],['达到 8,000 步的天数','steps','hit'],['八段锦天数','baduan'],['阅读打卡天数','read'],['英语练习天数','en'],['认知表达天数','talk'],['PACE 专项次数','pace'],['工作案例练习次数','case']]),
+  ['短视频日均（分钟）','video','avg'],['平均精力（分）','energy','avg']
+ ];
+ const rows=metrics.map(([caption,key,method],idx)=>{
+  const result=[xCell(caption,[0,1,6,10,11,12].includes(idx)?20:18)];
+  groups.forEach((g,j)=>{
+   const c=xCol(j+1),total=months[j]===7,source=key==='n'?'D':xCol(3+dayFields.indexOf(key)),end=ds.length+6;
+   const sourceRange=letter=>`'每日记录'!$${letter}$7:$${letter}$${end}`;
+   const range=sourceRange(source),condition=total?'':sourceRange('C')+','+c+'$6,';
+   const sum=total?`SUM(${range})`:`SUMIF(${condition}${range})`;
+   let f,value,style=11;
+   if(key==='n'){f=sum;value=g.n}
+   else if(method==='num'){f=`COUNTIFS(${condition}${range},">=0",${range},"<>")`;value=g.samples[key]}
+   else if(method==='hit'){f=`IF(${c}14=0,"",COUNTIFS(${condition}${range},">=8000"))`;value=g.walk}
+   else if(method==='avg'){
+    f='IFERROR('+(total?`AVERAGE(${range})`:`AVERAGEIF(${condition}${range})`)+',"")';
+    value=xValue(key,g[key]);style=xStyle(key);
+   }else{f=`IF(${c}7=0,"",${sum})`;value=g[key]}
+   result.push(xCell(value,style,f));
+  });
+  return result;
+ });
+ const heads=['指标',...months.map(i=>monthName(i))];
+ const note=m===7?'均值只用实填日期。上半年按每日记录汇总，预热期另计。':'按实填日期统计，空白为未记录。';
+ return worksheet(label+'复盘','月度汇总',note,[32,...months.map(()=>m===7?13:38)],heads,rows,true);
+}
+function notesXML(ds,label,include,all){
+ const rows=[];
+ function note(k,kind,field,text){
+  if(!isFilled(text))return;
+  // Split long or multiline notes to keep even the last line visible in Excel.
+  let lines=[''],len=0;
+  for(let ch of String(text)){
+   const size=ch.charCodeAt(0)>127?2:1;
+   if(ch==='\n'||len+size>76){lines.push('');len=0;if(ch==='\n')continue}
+   lines[lines.length-1]+=ch;len+=size;
+  }
+  for(let i=0;i<lines.length;i+=18){
+   const part=lines.slice(i,i+18);
+   const r=[xNumber(k?xDate(k):null,13),xCell(kind,21),xLabel(field+(i?'（续）':'')),xLabel(part.join('\n'))];
+   r.height=part.length===1?14:part.length*17;rows.push(r);
+  }
+ }
+ if(include){
+  for(const k of ds){
+   const d=readDay(k);
+   for(const [field,t] of [['book','书名或话题'],['idea','判断和证据'],['apply','条件与行动'],['note','明天的一步']])note(k,'日复盘',t,d[field]);
+   const w=data.weeks[monday(k)];
+   if(weekday(k)===6&&w)for(const [field,t] of [['keep','保留'],['block','阻碍'],['change','下周调整']])note(k,'周复盘',t,w[field]);
+   if(data.tests[k])note(k,'表达自评','改进点',data.tests[k].note);
+   const method=official(k)&&add(k,1).endsWith('-01')&&data.methods[monthIndex(k)];
+   if(method)for(const [field,t] of [['rule','原判断'],['practice','实践'],['result','反馈'],['change','修订']])note(k,'方法实践',t,method[field]);
+  }
+  if(all){
+   data.cases.forEach((v,i)=>{if(v.title){
+    const kind='案例 '+pad(i+1);
+    fields.forEach((key,j)=>note(null,kind,['项目代号','背景与难题','判断与取舍','行动','结果','方法','局限','应用'][j],v[key]));
+    note(null,kind,'脱稿自测',checks.map((f,j)=>['60 秒','30 秒','10 秒','追问'][j]+(v[f]?'已过':'待练')).join('，'));
+   }});
+   for(const i of seq(24)){
+    const o=data.english[i];if(!o)continue;
+    for(const [field,t] of [['title','材料名称'],['text','精读与听写'],['mistakes','错句与跟读']])note(null,'英语 '+pad(i+1),t,o[field]);
+   }
+  }
+ }
+ return worksheet(label+'笔记','复盘笔记',!include?'未附私人笔记。导出时可按需勾选。':!rows.length?'所选期间没有已保存的复盘文字。':'周复盘按周日归属。无日期的笔记为导出时的练习簿内容。',[19,19,24,94],['日期','分类','项目','内容'],rows);
+}
+function makeExcel(m,include){
+ const ds=reportRange(m),label=reportLabel(m),files={...excelParts};
+ const daily=[],tasksRows=[];
+ const ids=m===0?['wake','prep','meal','move','screen','sleep']:['wake','baduan','breakfast','think','english','commute','meal','work','dinner','home','disconnect','sleep'];
+ const labels=m===0?['晨起','准备','饮食','活动','限时','睡前收尾']:['晨起','晨练','早餐','认知表达','英语','通勤','午餐','工作实践','晚餐','到家','睡前隔离','睡前仪式'];
+ for(const k of ds){
+  const day=reportDay(k),dateCell=xNumber(xDate(k),13),items=tasks(k);
+  daily.push([dateCell,xCell(monthName(monthIndex(k)),21),xNumber(day.active?1:null),...dayFields.map(key=>xNumber(xValue(key,day[key]),xStyle(key))),xNumber(data.tests[k]?score(data.tests[k]):null)]);
+  tasksRows.push([dateCell,xCell(day.active?day.late?'晚归':'常规':'',21),...ids.map(id=>{
+   const t=items.find(t=>t.id===id);return xNumber(t&&day.active?Number(t.checked):null);
+  })]);
+ }
+ files['xl/worksheets/sheet1.xml']=overviewXML(m,ds,label);
+ files['xl/worksheets/sheet2.xml']=worksheet(label+'每日数据','每日记录','来自本机记录。打卡完成记 1，未勾选记 0。空白表示未填或不适用。凌晨关灯按前一晚统计。',
+ [19,14,14,20,14,16,14,13,12,12,14,14,22,14,12,14,16,20],
+ ['日期','月份','有记录','睡眠（小时）','关灯','按时关灯','步数','八段锦','阅读','英语','认知表达','PACE','短视频（分钟）','精力','晚归','案例练习','预热活动','自评（满分 4）'],daily);
+ files['xl/worksheets/sheet3.xml']=worksheet(label+'日程完成情况','日程打卡','1 表示已勾选，0 表示当日有记录但该项未勾选。空白表示无记录或未安排。',[19,13,...ids.map(()=>15)],['日期','模式',...labels],tasksRows);
+ files['xl/worksheets/sheet4.xml']=notesXML(ds,label,include,m===7);
+ return packExcel(files);
+}
+function downloadExcel(){
+ try{
+  const m=Number($('exportRange').value),withNotes=$('includeNotes').checked;
+  const blob=makeExcel(m,withNotes),href=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=href;a.download='Life-OS-'+(m===7?'2027-H1':reportRange(m)[0].slice(0,7))+(withNotes?'-含笔记':'')+'.xlsx';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);sheet.close();toast('Excel 已生成，请查看下载文件');
+ }catch(e){$('downloadError').textContent='生成失败，现有记录未改动。请重试或先导出 JSON 备份。'}
+}
+
 let timer,imported=null;
 function toast(s){clearTimeout(timer);$('toast').textContent=s;timer=setTimeout(()=>$('toast').textContent='',2400)}
 function render(reset=false){
- $('nav').innerHTML=[['day','日程'],['week','周回顾'],['goal','半年目标'],['assets','练习簿']].map(([v,l])=>`<button ${act('nav',v)} class="tab ${view===v?'on':''}" ${view===v?'aria-current="page"':''}>${icon(v,22)}${l}</button>`).join('');
- $('main').innerHTML=({day:dayView,week:weekView,goal:goalsView,assets:bookView})[view]();
+ const active=view==='trends'?'week':view;
+ $('nav').innerHTML=[['day','日程'],['week','回顾'],['goal','半年目标'],['assets','练习簿']].map(([v,l])=>`<button ${act('nav',v)} class="tab ${active===v?'on':''}" ${active===v?'aria-current="page"':''}>${icon(v,22)}${l}</button>`).join('');
+ $('main').innerHTML=(active==='week'?switchReport():'')+({day:dayView,week:weekView,trends:trendsView,goal:goalsView,assets:bookView})[view]();
  if(reset)window.scrollTo(0,0);
 }
 function refresh(msg){
@@ -579,7 +865,7 @@ function settings(){
  <div class="duo">${input('目标关灯','bed',s.bed,'','time','required')}${input('短视频上限 / 分钟','cap',s.cap,'','number','min="0" max="300" required')}</div>`+
  callout('给晚归留余地','先选一个能做到的关灯时间，稳定后再提前 15 分钟。凌晨关灯归在前一晚，实际时间可在日复盘填写。')+
  `<div><h3>我的记录</h3><p class="small mt4">只存在当前设备的这个浏览器。清理浏览数据、改用其他浏览器或换手机前，请先导出。备份含个人笔记，请妥善保管。</p>
- <div class="duo mt">${btn('导出备份','export','','btn line')}${btn('导入备份','import','','btn line')}</div></div>${go('clock','旧版记录',Object.keys(data.legacy).length+' 天 · 旧版案例已转为草稿','history')}`,
+ <div class="duo mt">${btn('导出备份','export','','btn line')}${btn('导入备份','import','','btn line')}</div></div>${go('download','导出 Excel','月度与半年复盘，不影响 JSON 备份','excel')}${go('clock','旧版记录',Object.keys(data.legacy).length+' 天 · 旧版案例已转为草稿','history')}`,
  o=>{
  if(formal){
   if(minutes(o.wake)+45>minutes(o.study)||minutes(o.study)>600)throw Error('请给晨起、运动和早餐共留至少 45 分钟。认知训练最晚 10:00 开始，11:00 通勤。');
@@ -617,7 +903,11 @@ function detail(id){
 function handle(a,v){
  if(a==='close'){sheet.close();return}
  if(a==='home'){today=currentDate();navigate(today);return}
- if(a==='nav'){navigate(chosen,v);return}
+ if(a==='nav'){if(v==='trends')chosenMonth=monthIndex(chosen);navigate(chosen,v);return}
+ if(a==='month'){chosenMonth=Number(v);chosen=monthDays[chosenMonth].includes(today)?today:monthDays[chosenMonth][0];render();return}
+ if(a==='dim'){dimension=Number(v);render();return}
+ if(a==='excel')return exportPanel();
+ if(a==='download')return downloadExcel();
  if(a==='shift'){navigate(add(chosen,Number(v)),view);return}
  if(a==='goto'){navigate(v);return}
  if(a==='picker')return picker();
@@ -674,7 +964,8 @@ window.addEventListener('storage',e=>{
 });
 document.addEventListener('visibilitychange',clockUpdate);
 setInterval(clockUpdate,60000);
-$('settings').innerHTML=icon('settings',21);
+if(window.location?.search==='?view=trends')view='trends';
+ $('settings').innerHTML=icon('settings',21);
 render();
 
 </script>
